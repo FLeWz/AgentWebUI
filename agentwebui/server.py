@@ -20,7 +20,7 @@ import aiohttp
 from aiohttp import web
 
 from . import __version__, workspace
-from .acp import AgentError, AgentProcess, Agents, Session, choices_of, restrict_models
+from .acp import AgentError, AgentProcess, Agents, Session, choices_of, parse_options, restrict_models
 from .config import Settings, is_loopback
 from .providers import ProviderError, Providers
 from .store import Store
@@ -72,7 +72,8 @@ def create_app(settings: Settings) -> web.Application:
         # Options cached before AGENT_<ID>_MODELS changed still list the old models; everything cached after this
         # comes from a session, which applies the list itself.
         cached = app[STORE].agent_options(agent.id)
-        if agent.models and cached is not None:
+        if cached is not None:
+            cached = parse_options(cached)  # also re-applies the short model names to old caches
             app[STORE].set_agent_options(agent.id, restrict_models(cached, agent.models))
     app[TURNS] = {}
     app[LOGINS] = {}

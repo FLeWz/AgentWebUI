@@ -231,7 +231,11 @@ def parse_options(raw: Any) -> list[dict[str, Any]] | None:
 
 
 def _choice(entry: dict[str, Any]) -> dict[str, str]:
-    return {"value": str(entry.get("value")), "name": str(entry.get("name") or entry.get("value")),
+    # Hermes lists models as "<provider> · <model>"; this provider's long label is shown short.
+    name = str(entry.get("name") or entry.get("value"))
+    if name.startswith("Claude Code"):
+        name = "Claude" + name[len(name.split(" · ")[0]):].replace(" · claude-", " · ")
+    return {"value": str(entry.get("value")), "name": name,
             "description": str(entry.get("description") or "")}
 
 
