@@ -14,6 +14,8 @@ change settings or behavior, and its entry says how.
   server's address. A new agent chat can choose a connected PC as the source in its folder picker. New table `remote_tokens`, created on start.
 - A Terminal page (`TERMINAL=true`): several shell sessions on the server's machine, each closed after
   `TERMINAL_IDLE_MINUTES` (60) without input. Off by default; anyone who can sign in gets a shell, so set `PASSWORD`.
+- `AGENT_<ID>_MODE`: new chats with that agent start in this mode (its id or name, e.g. "Accept all edits") instead of
+  the agent's own default.
 - Docs for running it on your own computer (a model, an agent, where agents work, how to tell it started and how
   to update), how `.env` is read, what stops it from starting, setting up each agent, what `DATA_DIR` holds, what a
   backup leaves out, and how to restore one. The HTTP API, its events and embed-link signing are in `docs/API.md`,
