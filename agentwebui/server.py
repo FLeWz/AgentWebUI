@@ -116,6 +116,7 @@ def create_app(settings: Settings) -> web.Application:
         web.post("/api/projects", save_project),
         web.patch("/api/projects/{id}", save_project),
         web.delete("/api/projects/{id}", delete_project),
+        web.get("/api/projects/{id}/usage", project_usage),
         web.get("/api/fs/roots", fs_roots),
         web.get("/api/fs/list", fs_list),
         web.get("/api/fs/read", fs_read),
@@ -853,6 +854,13 @@ async def chat_local_file(request: web.Request) -> web.StreamResponse:
 # --- projects: a folder, a default agent or model with its options, and standing instructions ---
 async def list_projects(request: web.Request) -> web.Response:
     return web.json_response(request.app[STORE].list_projects())
+
+
+async def project_usage(request: web.Request) -> web.Response:
+    store = request.app[STORE]
+    if store.get_project(request.match_info["id"]) is None:
+        return _error(404, "no such project")
+    return web.json_response(store.project_usage(request.match_info["id"]))
 
 
 async def save_project(request: web.Request) -> web.Response:

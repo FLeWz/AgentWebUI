@@ -145,6 +145,15 @@ export function secs(value) {
   return value < 10 ? `${value.toFixed(1)} s` : value < 60 ? `${Math.round(value)} s` : `${Math.floor(value / 60)}m ${Math.round(value % 60)}s`;
 }
 
+// Token counts as the server's `tokens` shape: input (new only), cache_read, cache_write, output.
+const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n));
+export const tokenLine = (t) => [`in ${compact(t.input)}`, t.cache_read > 0 && `cache read ${compact(t.cache_read)}`,
+  t.cache_write > 0 && `cache write ${compact(t.cache_write)}`, `out ${compact(t.output)}`].filter(Boolean).join(' · ');
+export const sumTokens = (messages) => messages.reduce((a, m) => {
+  for (const key in a) a[key] += m.meta?.tokens?.[key] || 0;
+  return a;
+}, { input: 0, cache_read: 0, cache_write: 0, output: 0 });
+
 // Whether `path` is `root` or inside it. Works with a root of "/" and with Windows separators.
 export function within(path, root) {
   const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/(.)\/+$/, '$1');

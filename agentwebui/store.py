@@ -245,6 +245,18 @@ class Store:
     def list_projects(self) -> list[dict[str, Any]]:
         return [_project(row) for row in self.db.execute("SELECT * FROM projects ORDER BY name COLLATE NOCASE")]
 
+    def project_usage(self, project_id: str) -> dict[str, int]:
+        """Token totals over every reply of the project's chats, other versions included: that is what was spent."""
+        total = {"input": 0, "cache_read": 0, "cache_write": 0, "output": 0, "replies": 0}
+        for (meta,) in self.db.execute("SELECT m.meta FROM messages m JOIN chats c ON c.id = m.chat_id "
+                                       "WHERE c.project_id = ? AND m.role = 'assistant'", (project_id,)):
+            usage = json.loads(meta).get("usage")
+            if isinstance(usage, dict):
+                total["replies"] += 1
+                for key, n in _tokens(usage).items():
+                    total[key] += n
+        return total
+
     def get_project(self, project_id: str) -> dict[str, Any] | None:
         row = self.db.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
         return _project(row) if row else None
@@ -299,7 +311,21 @@ def _message(row: sqlite3.Row) -> dict[str, Any]:
     message = dict(row)
     message["parts"] = json.loads(message["parts"])
     message["meta"] = json.loads(message["meta"])
+    if isinstance(message["meta"].get("usage"), dict):
+        message["meta"]["tokens"] = _tokens(message["meta"]["usage"])
     return message
+
+
+def _tokens(usage: dict[str, Any]) -> dict[str, int]:
+    """One shape for the two usage dialects: agents (ACP: inputTokens already excludes the cache) and models
+    (OpenAI: prompt_tokens includes cached ones). Keys: input (new only), cache_read, cache_write, output."""
+    read = usage.get("cachedReadTokens") or (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
+    if "inputTokens" in usage:
+        new = usage["inputTokens"] or 0
+    else:
+        new = max((usage.get("prompt_tokens") or 0) - read, 0)
+    return {"input": new, "cache_read": read, "cache_write": usage.get("cachedWriteTokens") or 0,
+            "output": usage.get("outputTokens", usage.get("completion_tokens")) or 0}
 
 
 def _project(row: sqlite3.Row) -> dict[str, Any]:

@@ -106,6 +106,7 @@ Files are served with `Content-Security-Policy: sandbox` and `nosniff`, so an HT
 | `POST /api/projects` | Create one: `{"name", "folder", "target", "instructions", "config"}`. `201` |
 | `PATCH /api/projects/{id}` | Change any of those fields |
 | `DELETE /api/projects/{id}` | Delete it. `204` |
+| `GET /api/projects/{id}/usage` | Token totals of its chats: `{"input", "cache_read", "cache_write", "output", "replies"}`. `input` counts new tokens only |
 
 ### Files and Git inside `FILES_ROOTS`
 
