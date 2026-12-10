@@ -48,6 +48,7 @@ export function Sidebar({ drawer = false }) {
       ${config?.roots?.length > 0 && html`<button class=${cx('nav', route.name === 'files' && 'on')} onClick=${() => go('#/files')}><${Icon} name="folder" /><span class="t">Files</span></button>`}
       <button class="nav" onClick=${() => { close(); openPicker({ tab: 'agents' }); }}><${Icon} name="agent" /><span class="t">Agents</span>${agents.length > 0 && html`<span class="count">${agents.length}</span>`}</button>
       <button class="nav" onClick=${() => { close(); store.set({ overlay: { type: 'project' } }); }}><${Icon} name="layers" /><span class="t">New project</span></button>
+      ${config?.terminal && html`<button class=${cx('nav', route.name === 'terminal' && 'on')} onClick=${() => go('#/terminal')}><${Icon} name="terminal" /><span class="t">Terminal</span></button>`}
     </div>
     <div class="side-list">
       ${drawer && agents.length > 0 && html`<div class="lbl">Agents</div>
@@ -176,6 +177,7 @@ export function Rail() {
     <button class="ib" aria-label="Search" title=${`Search  ${mod}K`} onClick=${openPalette}><${Icon} name="search" /></button>
     ${config?.roots?.length > 0 && html`<button class=${cx('ib', route.name === 'files' && 'on')} aria-label="Files" title="Files" onClick=${() => navigate('#/files')}><${Icon} name="folder" /></button>`}
     <button class="ib" aria-label="Agents" title="Agents" onClick=${() => openPicker({ tab: 'agents' })}><${Icon} name="agent" /></button>
+    ${config?.terminal && html`<button class=${cx('ib', route.name === 'terminal' && 'on')} aria-label="Terminal" title="Terminal" onClick=${() => navigate('#/terminal')}><${Icon} name="terminal" /></button>`}
     <span style="flex: 1"></span>
     <button class="ib" aria-label="Settings" title="Settings" onClick=${() => navigate('#/settings/chat')}><${Icon} name="settings" /></button>
   </nav>`;

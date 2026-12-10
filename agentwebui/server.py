@@ -24,6 +24,7 @@ from .acp import AgentError, AgentProcess, Agents, Session, choices_of, restrict
 from .config import Settings, is_loopback
 from .providers import ProviderError, Providers
 from .store import Store
+from .terminal import (TERMINALS, Terminals, create_terminal, delete_terminal, list_terminals, terminal_socket)
 from .turns import Turn
 
 log = logging.getLogger("agentwebui")
@@ -79,6 +80,11 @@ def create_app(settings: Settings) -> web.Application:
     app[EMBEDS] = {}
     app[TOKEN] = session_token(settings) if settings.password else ""
     app[ASSETS] = _assets_version()
+    if settings.terminal:
+        app[TERMINALS] = Terminals(settings.terminal_idle_minutes, settings.workspace)
+        app.add_routes([web.get("/api/terminals", list_terminals), web.post("/api/terminals", create_terminal),
+                        web.delete("/api/terminals/{id}", delete_terminal),
+                        web.get("/api/terminals/{id}/socket", terminal_socket)])
     app.cleanup_ctx.append(_lifetime)
     app.on_response_prepare.append(_revalidate_assets)
     app.on_response_prepare.append(_frame_policy)
@@ -148,7 +154,11 @@ async def _lifetime(app: web.Application):
     app[PROVIDERS] = Providers(app[SETTINGS].providers, http)
     app[PROVIDERS].locality.start()  # in the background: no page waits for these checks
     app[AGENTS].start_reaper()
+    if TERMINALS in app:
+        app[TERMINALS].start()
     yield
+    if TERMINALS in app:
+        await app[TERMINALS].close()
     for turn in list(app[TURNS].values()):
         if turn.task:
             turn.task.cancel()
@@ -407,6 +417,7 @@ async def config(request: web.Request) -> web.Response:
                   "accent": settings.brand_accent, "theme": settings.brand_theme},
         "lock_model": settings.lock_model,
         "lock_folder": settings.lock_folder,
+        "terminal": settings.terminal,
         "version": __version__,
     })
 

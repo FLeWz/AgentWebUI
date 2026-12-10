@@ -72,6 +72,8 @@ class Settings:
     frame_ancestors: tuple[str, ...] = ()  # pages that may show this one in a frame; else only this server
     lock_model: bool = False  # the agent's model is set in .env, not in the page
     lock_folder: bool = False  # agent chats always work in the agent's folder
+    terminal: bool = False  # TERMINAL: shell sessions on this machine
+    terminal_idle_minutes: float = 60  # a terminal with no input for this long is closed
 
     def provider(self, provider_id: str) -> Provider | None:
         return next((p for p in self.providers if p.id == provider_id), None)
@@ -152,6 +154,7 @@ def load(env_file: Path | None = None, environ: dict[str, str] | None = None) ->
     try:
         port = int(env.get("PORT", "3000"))
         idle = float(env.get("AGENT_IDLE_MINUTES", "10"))
+        terminal_idle = float(env.get("TERMINAL_IDLE_MINUTES", "60"))
         upload_mb = int(env.get("UPLOAD_MB", "25"))
     except ValueError as exc:
         raise ConfigError(f"not a number: {exc}") from None
@@ -170,7 +173,8 @@ def load(env_file: Path | None = None, environ: dict[str, str] | None = None) ->
         brand_theme=env.get("BRAND_THEME", "").strip(),
         embed_secret=env.get("EMBED_SECRET", "").strip(),
         frame_ancestors=tuple(env.get("FRAME_ANCESTORS", "").split()),
-        lock_model=_yes(env.get("LOCK_MODEL", "")), lock_folder=_yes(env.get("LOCK_FOLDER", "")))
+        lock_model=_yes(env.get("LOCK_MODEL", "")), lock_folder=_yes(env.get("LOCK_FOLDER", "")),
+        terminal=_yes(env.get("TERMINAL", "")), terminal_idle_minutes=max(terminal_idle, 1))
     if not settings.password and not is_loopback(settings.host):
         raise ConfigError(f"HOST={settings.host} is reachable from other machines: set PASSWORD in .env")
     if settings.login_email and not settings.password:
