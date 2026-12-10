@@ -8,6 +8,8 @@ change settings or behavior, and its entry says how.
 
 ### Added
 
+- A Terminal page (`TERMINAL=true`): several shell sessions on the server's machine, each closed after
+  `TERMINAL_IDLE_MINUTES` (60) without input. Off by default; anyone who can sign in gets a shell, so set `PASSWORD`.
 - Docs for running it on your own computer (a model, an agent, where agents work, how to tell it started and how
   to update), how `.env` is read, what stops it from starting, setting up each agent, what `DATA_DIR` holds, what a
   backup leaves out, and how to restore one. The HTTP API, its events and embed-link signing are in `docs/API.md`,

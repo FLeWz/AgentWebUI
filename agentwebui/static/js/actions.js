@@ -79,6 +79,7 @@ export function parseRoute(hash = location.hash) {
   if (first === 'c' && second) return { name: 'chat', id: second };
   if (first === 'settings') return { name: 'settings', section: second || 'appearance' };
   if (first === 'files') return { name: 'files', path: params.get('path') || '', file: params.get('file') || '' };
+  if (first === 'terminal') return { name: 'terminal' };
   if (!first) return { name: 'home' };
   return { name: 'missing' };
 }
