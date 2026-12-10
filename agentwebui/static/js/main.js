@@ -12,6 +12,7 @@ import { Icon } from './icons.js';
 import { SignIn, SystemState, OfflineBanner, Loading } from './states.js';
 import { FilesScreen, FilePicker } from './files.js';
 import { ProjectDialog, MoveDialog, UsageDialog } from './projects.js';
+import { TerminalScreen } from './terminal.js';
 import { VoiceMode } from './voice.js';
 import { loadConfig, loadChats, loadProjects, onRoute, newChat, openPalette, openPicker, toggleSidebar, stop, renameChat, chatTarget, switchModel } from './actions.js';
 
@@ -67,11 +68,12 @@ function Rename({ id, title, onClose }) {
 }
 
 function Shell() {
-  const { route, sidebar, drawer } = useStore((s) => ({ route: s.route, sidebar: s.sidebar, drawer: s.drawer }));
+  const { route, sidebar, drawer, config } = useStore((s) => ({ route: s.route, sidebar: s.sidebar, drawer: s.drawer, config: s.config }));
   const screen = route.name === 'home' ? html`<${Home} />`
     : route.name === 'chat' ? html`<${ChatScreen} />`
     : route.name === 'settings' ? html`<${Settings} />`
     : route.name === 'files' ? html`<${FilesScreen} />`
+    : route.name === 'terminal' && config?.terminal ? html`<${TerminalScreen} />`
     : html`<${SystemState} kind="missing" />`;
   if (route.name === 'settings') return html`<div class="shell">${screen}</div>`;
   return html`<div class=${cx('shell', sidebar === 'rail' && 'collapsed')}>
