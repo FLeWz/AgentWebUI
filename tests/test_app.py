@@ -636,6 +636,27 @@ async def test_a_project_gives_its_chats_a_folder_and_instructions(settings_for,
     assert (await (await client.get(f"/api/chats/{chat['id']}")).json())["project_id"] == ""
 
 
+async def test_token_usage_is_split_per_reply_and_totalled_per_project(settings_for, client_for, fake_openai):
+    client = await client_for(settings_for(fake_openai=fake_openai))
+    project = await (await client.post("/api/projects", json={"name": "Site"})).json()
+    chat = await (await client.post("/api/chats", json={"target": "model:local/small",
+                                                        "project_id": project["id"]})).json()
+    await events(await client.post(f"/api/chats/{chat['id']}/messages", json={"text": "Hi"}))
+    reply = (await (await client.get(f"/api/chats/{chat['id']}")).json())["messages"][-1]
+    usage = await (await client.get(f"/api/projects/{project['id']}/usage")).json()
+    assert reply["meta"]["tokens"] == {"input": 3, "cache_read": 0, "cache_write": 0, "output": 2}
+    assert usage == {"input": 3, "cache_read": 0, "cache_write": 0, "output": 2, "replies": 1}
+    assert (await client.get("/api/projects/nope/usage")).status == 404
+
+
+def test_usage_dialects_share_one_shape():
+    from agentwebui.store import _tokens
+    assert _tokens({"inputTokens": 5, "cachedReadTokens": 100, "cachedWriteTokens": 7, "outputTokens": 9}) == \
+        {"input": 5, "cache_read": 100, "cache_write": 7, "output": 9}
+    assert _tokens({"prompt_tokens": 120, "prompt_tokens_details": {"cached_tokens": 100}, "completion_tokens": 3}) == \
+        {"input": 20, "cache_read": 100, "cache_write": 0, "output": 3}
+
+
 async def test_the_rich_reply_note_is_sent_once_to_an_agent_and_always_to_a_model(settings_for, client_for,
                                                                                     fake_openai, monkeypatch,
                                                                                     tmp_path):
