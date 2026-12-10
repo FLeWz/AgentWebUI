@@ -86,6 +86,7 @@ function ProjectRow({ project, open, count, onToggle, onNew }) {
     ${menu.open && html`<${Menu} anchor=${menu.ref} onClose=${menu.close} label="Project actions" width=${210}>
       <${MenuItem} icon="new-chat" onClick=${onNew}>New chat in project<//>
       ${project.folder && store.get().config?.roots?.length > 0 && html`<${MenuItem} icon="folder-open" onClick=${() => navigate(`#/files?path=${encodeURIComponent(project.folder)}`)}>Open its folder<//>`}
+      <${MenuItem} icon="usage" onClick=${() => store.set({ overlay: { type: 'usage', project } })}>Token usage…<//>
       <${MenuItem} icon="edit" onClick=${() => store.set({ overlay: { type: 'project', project } })}>Edit project…<//>
     <//>`}
   </div>`;

@@ -1,6 +1,6 @@
 // Projects (Project board): a folder on the server, a default agent or model, and standing
 // instructions. Chats are grouped under their project in the sidebar.
-import { html, useState, store, useStore, cx, basename } from './lib.js';
+import { html, useState, useEffect, store, useStore, cx, basename, api } from './lib.js';
 import { Icon } from './icons.js';
 import { Dialog, confirm } from './ui.js';
 import { saveProject, deleteProject, moveToProject, targets, newChat } from './actions.js';
@@ -51,6 +51,23 @@ export function ProjectDialog({ project, moveChat, onClose }) {
       <button class="btn btn-g" onClick=${onClose}>Cancel</button>
       <button class="btn btn-p" disabled=${busy || !name.trim()} onClick=${save}>${project?.id ? 'Save' : 'Create project'}</button>
     </div>
+  <//>`;
+}
+
+export function UsageDialog({ project, onClose }) {
+  const [total, setTotal] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { api(`/api/projects/${project.id}/usage`).then(setTotal, (e) => setError(e.message)); }, [project.id]);
+  const rows = total && [['New input', total.input], ['Cache read', total.cache_read], ['Cache write', total.cache_write], ['Output', total.output]];
+  return html`<${Dialog} onClose=${onClose} label="Token usage" width=${380}>
+    <div class="dh"><span class="ico"><${Icon} name="usage" /></span><div><h3>Token usage</h3><p>${project.name}${total ? `, ${total.replies} repl${total.replies === 1 ? 'y' : 'ies'}` : ''}</p></div></div>
+    <div class="db">
+      ${error && html`<p style="color: var(--bad)">${error}</p>`}
+      ${!total && !error && html`<p style="color: var(--tx-3)">Loading…</p>`}
+      ${rows && html`<div class="kv-list">${rows.map(([name, n]) => html`<div key=${name}><span>${name}</span><span class="mono">${n.toLocaleString()}</span></div>`)}</div>
+        <small>Every version of every reply counts. New input leaves out cached tokens.</small>`}
+    </div>
+    <div class="df"><button class="btn btn-p" onClick=${onClose}>Close</button></div>
   <//>`;
 }
 

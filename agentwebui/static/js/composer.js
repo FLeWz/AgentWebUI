@@ -1,5 +1,5 @@
 // The composer (Main, Home, ChatMore, Agent chat and Agent blocks boards): Send turns into Stop while a reply runs.
-import { html, useState, useRef, useEffect, useLayoutEffect, store, useStore, cx, basename, providerGradient, AGENT_GRADIENT, local, toast, api } from './lib.js';
+import { html, useState, useRef, useEffect, useLayoutEffect, store, useStore, cx, basename, providerGradient, AGENT_GRADIENT, local, toast, api, tokenLine, sumTokens } from './lib.js';
 import { Icon } from './icons.js';
 import { Logo, targetLogo, agentLogo, modelLogo } from './logos.js';
 import { Menu, MenuItem, MenuHead, MenuSep, useToggle } from './ui.js';
@@ -115,6 +115,7 @@ export function Composer({ chat, target, onTarget, cwd, onCwd, agentConfig, onAg
     : running && isAgent ? 'Add to the task or redirect…'
     : `Reply to ${name}…`;
   const pickTarget = () => openPicker({ value: target, onPick: onTarget, chat, tab: chat && isAgent ? 'agents' : undefined });
+  const chatTotal = sumTokens(chat?.messages || []);
   const roots = config?.roots || [];
   const currentProject = projects.find((p) => p.id === (chat ? chat.project_id : project));
   const startVoice = () => store.set({ voice: { active: true, target: info?.name, send: (words) => send(words, { target, cwd: isAgent ? cwd : undefined, config: isAgent ? agentConfig : undefined, project, temporary }) } });
@@ -141,6 +142,7 @@ export function Composer({ chat, target, onTarget, cwd, onCwd, agentConfig, onAg
         <${Icon} name="layers" size=${14} />${currentProject ? currentProject.name : 'No project'}</button>`}
       ${temporary && html`<span class="chip on" title="Not saved; gone when you leave"><${Icon} name="temporary" size=${14} />Temporary</span>`}
       <span style="flex: 1"></span>
+      ${chat && chatTotal.input + chatTotal.output + chatTotal.cache_read > 0 && html`<span class="mono" style="font-size: 11.5px; color: var(--tx-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis" title="Totals for this chat">${tokenLine(chatTotal)}</span>`}
       ${!isAgent && html`<${TargetButton} value=${target} big=${big} onClick=${pickTarget} />`}
       ${canDictate && html`<button class=${cx('ib', dictation.listening && 'rec')} aria-label=${dictation.listening ? 'Stop dictating' : 'Dictate'} aria-pressed=${dictation.listening}
         title=${dictation.listening ? 'Stop dictating' : 'Dictate'} style="width: 30px; height: 30px" onClick=${dictation.toggle}><${Icon} name="mic" /></button>`}
