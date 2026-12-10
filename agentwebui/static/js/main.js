@@ -11,7 +11,7 @@ import { Confirm, Toasts, Dialog, closeTopLayer } from './ui.js';
 import { Icon } from './icons.js';
 import { SignIn, SystemState, OfflineBanner, Loading } from './states.js';
 import { FilesScreen, FilePicker } from './files.js';
-import { ProjectDialog, MoveDialog } from './projects.js';
+import { ProjectDialog, MoveDialog, UsageDialog } from './projects.js';
 import { VoiceMode } from './voice.js';
 import { loadConfig, loadChats, loadProjects, onRoute, newChat, openPalette, openPicker, toggleSidebar, stop, renameChat, chatTarget, switchModel } from './actions.js';
 
@@ -32,6 +32,7 @@ function Overlay() {
     case 'files': return html`<${FilePicker} ...${overlay} onClose=${() => store.set({ overlay: overlay.back || null })} />`;
     case 'save': return html`<${FilePicker} mode="save" start=${overlay.folder} name=${overlay.name} content=${overlay.content} onClose=${close} />`;
     case 'project': return html`<${ProjectDialog} project=${overlay.project} moveChat=${overlay.moveChat} onClose=${close} />`;
+    case 'usage': return html`<${UsageDialog} project=${overlay.project} onClose=${close} />`;
     case 'move': return html`<${MoveDialog} chat=${overlay.chat} onClose=${close} />`;
     case 'image': return html`<${Lightbox} ...${overlay} onClose=${close} />`;
     default: return null;

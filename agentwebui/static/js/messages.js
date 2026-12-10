@@ -1,5 +1,5 @@
 // Messages and agent blocks (Main, Chat states, ChatMore, Rich reply, Agent chat and Agent blocks boards).
-import { html, useState, useMemo, useEffect, useRef, store, useStore, cx, copyText, secs, basename, providerGradient, AGENT_GRADIENT,
+import { html, useState, useMemo, useEffect, useRef, store, useStore, cx, copyText, secs, tokenLine, basename, providerGradient, AGENT_GRADIENT,
   size, isImage, fileUrl, rawUrl, saveFile, navigate, api, toast } from './lib.js';
 import { Icon } from './icons.js';
 import { Logo, targetLogo, agentLogo } from './logos.js';
@@ -441,9 +441,8 @@ function Actions({ chat, message, last }) {
   const regen = useToggle();
   const more = useToggle();
   const meta = message.meta || {};
-  const tokens = meta.usage && (meta.usage.completion_tokens ?? meta.usage.outputTokens ?? meta.usage.output_tokens);
   const who = chat.kind === 'agent' ? [meta.agent, meta.agent_model].filter(Boolean).join(' · ') : describeTarget(`model:${meta.model || chat.target}`)?.name;
-  const info = [who, tokens != null && `${tokens} tokens`, meta.seconds != null && secs(meta.seconds)].filter(Boolean).join(' · ');
+  const info = [who, meta.tokens && tokenLine(meta.tokens), meta.seconds != null && secs(meta.seconds)].filter(Boolean).join(' · ');
   return html`<div class="msg-actions">
     <${Versions} chat=${chat} message=${message} />
     <button class="ib" aria-label="Copy" title="Copy" onClick=${() => copyText(message.content)}><${Icon} name="copy" /></button>
