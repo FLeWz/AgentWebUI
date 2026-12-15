@@ -23,6 +23,7 @@ from . import __version__, workspace
 from .acp import AgentError, AgentProcess, Agents, Session, choices_of, parse_options, restrict_models
 from .config import Settings, is_loopback
 from .providers import ProviderError, Providers
+from .remote import add_routes as add_remote_routes, mcp_servers
 from .store import Store
 from .terminal import (TERMINALS, Terminals, create_terminal, delete_terminal, list_terminals, terminal_socket)
 from .turns import Turn
@@ -31,7 +32,8 @@ log = logging.getLogger("agentwebui")
 STATIC = Path(__file__).parent / "static"
 COOKIE = "awl_session"
 CANCEL_GRACE = 15
-OPEN_PATHS = {"/", "/embed", "/api/health", "/api/session", "/api/login", "/manifest.webmanifest", "/brand/logo"}
+OPEN_PATHS = {"/", "/embed", "/api/health", "/api/session", "/api/login", "/manifest.webmanifest", "/brand/logo",
+              "/api/remote/ws", "/api/remote/mcp"}  # the last two check their own bearer token
 EMBED_MAX_AGE = 300  # seconds an /embed link may live
 TEXT_INLINE = 200 * 1024  # a text attachment up to this size goes into a model chat as text
 LOGIN_TRIES, LOGIN_WINDOW = 8, 600
@@ -76,6 +78,9 @@ def create_app(settings: Settings) -> web.Application:
         if cached is not None:
             cached = parse_options(cached)  # also re-applies the short model names to old caches
             app[STORE].set_agent_options(agent.id, restrict_models(cached, agent.models))
+    mcp = mcp_servers(settings.host, settings.port, add_remote_routes(app, app[STORE]))
+    for process in app[AGENTS].processes.values():
+        process.mcp = mcp  # the remote-connection tools, for agents that accept HTTP MCP servers
     app[TURNS] = {}
     app[LOGINS] = {}
     app[EMBEDS] = {}

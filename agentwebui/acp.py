@@ -270,6 +270,7 @@ class AgentProcess:
         self.last_used = time.monotonic()
         self.lock = asyncio.Lock()
         self.on_options: Callable[[str, list[dict[str, Any]]], None] | None = None  # the server caches them
+        self.mcp: list[dict[str, Any]] = []  # MCP servers every session gets, if the agent takes HTTP ones
         self.early: dict[str, list[dict[str, Any]]] = {}  # updates that came before session/new answered
 
     @property
@@ -334,7 +335,8 @@ class AgentProcess:
         self.last_used = time.monotonic()
         if session_id in self.sessions:
             return session_id, self.sessions[session_id], False
-        params = {"cwd": cwd, "mcpServers": []}
+        http_mcp = (self.capabilities.get("mcpCapabilities") or {}).get("http")
+        params = {"cwd": cwd, "mcpServers": self.mcp if http_mcp else []}
         if session_id and self.capabilities.get("loadSession"):
             session = Session(cwd, self.spec.models)
             session.loading = True  # the agent replays the history as updates; the chat already has it

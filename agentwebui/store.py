@@ -56,6 +56,13 @@ CREATE TABLE IF NOT EXISTS agent_options (
     options TEXT NOT NULL,
     updated_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS remote_tokens (
+    id TEXT PRIMARY KEY,
+    label TEXT NOT NULL UNIQUE,
+    hash TEXT NOT NULL UNIQUE,
+    created_at REAL NOT NULL,
+    last_used REAL NOT NULL DEFAULT 0
+);
 CREATE INDEX IF NOT EXISTS messages_chat ON messages (chat_id, id);
 CREATE INDEX IF NOT EXISTS chats_updated ON chats (updated_at DESC);
 CREATE INDEX IF NOT EXISTS files_chat ON files (chat_id);
@@ -288,6 +295,28 @@ class Store:
         self.db.execute("INSERT INTO agent_options (agent_id, options, updated_at) VALUES (?, ?, ?) ON CONFLICT"
                         "(agent_id) DO UPDATE SET options = excluded.options, updated_at = excluded.updated_at",
                         (agent_id, json.dumps(options), time.time()))
+
+    # --- remote connections: only the SHA-256 of a token is kept ---
+    def add_remote_token(self, label: str, digest: str) -> dict[str, Any]:
+        token_id = secrets.token_hex(8)
+        self.db.execute("INSERT INTO remote_tokens (id, label, hash, created_at) VALUES (?, ?, ?, ?)",
+                        (token_id, label, digest, time.time()))  # sqlite3.IntegrityError: label taken
+        return dict(self.db.execute("SELECT id, label, created_at, last_used FROM remote_tokens WHERE id = ?",
+                                    (token_id,)).fetchone())
+
+    def remote_tokens(self) -> list[dict[str, Any]]:
+        return [dict(r) for r in self.db.execute("SELECT id, label, created_at, last_used FROM remote_tokens "
+                                                 "ORDER BY created_at")]
+
+    def remote_token_for(self, digest: str) -> dict[str, Any] | None:
+        row = self.db.execute("SELECT id, label FROM remote_tokens WHERE hash = ?", (digest,)).fetchone()
+        return dict(row) if row else None
+
+    def touch_remote_token(self, token_id: str) -> None:
+        self.db.execute("UPDATE remote_tokens SET last_used = ? WHERE id = ?", (time.time(), token_id))
+
+    def delete_remote_token(self, token_id: str) -> bool:
+        return self.db.execute("DELETE FROM remote_tokens WHERE id = ?", (token_id,)).rowcount > 0
 
     def backup(self, target: Path) -> None:
         """A consistent copy of the database, safe while the server runs."""
