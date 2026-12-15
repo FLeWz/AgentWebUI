@@ -8,7 +8,7 @@ change settings or behavior, and its entry says how.
 
 ### Added
 
-- Settings › Remote connection: make a token, run the small `remote` program (Windows or Linux, in `remote-client/`)
+- A Remote connection page in the sidebar: make a token, run the small `remote` program (Windows or Linux, in `remote-client/`)
   on another PC, and agents can read and write files and run commands there. The PC only connects out to this
   server's address. New table `remote_tokens`, created on start.
 - A Terminal page (`TERMINAL=true`): several shell sessions on the server's machine, each closed after

@@ -14,8 +14,7 @@ const NAV = [
     ['notifications', 'notification', 'Notifications'], ['keyboard', 'key', 'Keyboard']]],
   ['Connections', [['providers', 'plug', 'Providers'], ['workspaces', 'workspace', 'Workspaces & Git']]],
 ];
-// Remote connection is reached from the sidebar, so it has a page here but no entry in this list.
-const BUILT = new Set([...NAV.flatMap(([, items]) => items.map(([id]) => id)), 'remote']);
+const BUILT = new Set(NAV.flatMap(([, items]) => items.map(([id]) => id)));
 
 export function Settings() {
   const route = useStore((s) => s.route);
@@ -29,7 +28,7 @@ export function Settings() {
     <main class="settings-main">
       <div class="settings-phone-head phone-only"><button class="ib" aria-label="Back to chats" onClick=${() => navigate('#/')}><${Icon} name="chevron-left" /></button>
         <select class="sel" value=${section} onChange=${(e) => navigate(`#/settings/${e.target.value}`)} aria-label="Settings section">
-          ${[...BUILT].map((id) => html`<option value=${id}>${(NAV.flatMap(([, i]) => i).find((x) => x[0] === id) || [0, 0, 'Remote connection'])[2]}</option>`)}</select></div>
+          ${[...BUILT].map((id) => html`<option value=${id}>${NAV.flatMap(([, i]) => i).find((x) => x[0] === id)[2]}</option>`)}</select></div>
       ${section === 'chat' && html`<${ChatSettings} />`}
       ${section === 'voice' && html`<${Voice} />`}
       ${section === 'workspaces' && html`<${Workspaces} />`}
@@ -37,7 +36,6 @@ export function Settings() {
       ${section === 'providers' && html`<${Providers} />`}
       ${section === 'notifications' && html`<${Notifications} />`}
       ${section === 'keyboard' && html`<${Keyboard} />`}
-      ${section === 'remote' && html`<${Remote} />`}
     </main>
   </div>`;
 }
@@ -414,52 +412,6 @@ function Keyboard() {
   return html`<${Page} title="Keyboard" sub="Every shortcut, everywhere in the app.">
     <section class="card" style="padding: 4px 16px">${rows.map(([k, d], i) => html`<div class="pr" key=${k} style=${i === 0 ? 'border-top: 0' : ''}>
       <span class="kbd" style="min-width: 52px; text-align: center">${k}</span><span>${d}</span></div>`)}</section>
-  <//>`;
-}
-
-const when = (t) => (t ? new Date(t * 1000).toLocaleString() : 'never');
-
-function Remote() {
-  const [data, setData] = useState({ tokens: [], downloads: {} });
-  const [label, setLabel] = useState('');
-  const [fresh, setFresh] = useState(null); // the token just made: shown once
-  const load = async () => { try { setData(await api('/api/remote')); } catch { /* the next poll retries */ } };
-  useEffect(() => { load(); const timer = setInterval(load, 3000); return () => clearInterval(timer); }, []);
-  const create = async () => {
-    try { setFresh(await api('/api/remote', { method: 'POST', body: { label } })); setLabel(''); load(); }
-    catch (e) { toast(e.message); }
-  };
-  const revoke = (t) => confirm({ title: `Revoke ${t.label}?`, danger: true, action: 'Revoke',
-    body: 'The other PC is disconnected now and its token stops working for good.',
-    onConfirm: async () => { try { await api(`/api/remote/${t.id}`, { method: 'DELETE' }); if (fresh?.id === t.id) setFresh(null); load(); } catch (e) { toast(e.message); } } });
-  return html`<${Page} title="Remote connection" sub="Let an agent work on another PC. Run the small program there, give it this page’s address and a token, and pick a folder. It connects out to this server, so nothing opens on either side.">
-    <section class="card add-card" aria-labelledby="h-rnew">
-      <div><h2 id="h-rnew" class="h2">Create a token</h2><p class="sub">One per PC. Anyone holding it can connect a PC as this label until you revoke it. Agents see the tools in new chats.</p></div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap"><label for="rl" class="sr">Label</label>
-        <input id="rl" class="inp" style="flex: 1; min-width: 200px" placeholder="work laptop" maxlength="60" value=${label} onInput=${(e) => setLabel(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && label.trim() && create()} />
-        <button class="btn" disabled=${!label.trim()} onClick=${create}><${Icon} name="plus" />Create token</button></div>
-      ${fresh && html`<div class="env-snippet"><div style="flex: 1; min-width: 0"><div class="sub">Token for ${fresh.label}. It is shown only now; copy it.</div><pre class="mono" style="white-space: pre-wrap; word-break: break-all">${fresh.token}</pre></div>
-        <button class="btn btn-sm" onClick=${() => copyText(fresh.token)}><${Icon} name="copy" size=${14} />Copy</button></div>`}
-    </section>
-    <section class="ssec" style="gap: 10px">
-      <h2 class="h3">Connections</h2>
-      ${data.tokens.length === 0 ? html`<div class="card empty-card">No tokens yet.</div>` : html`<div class="card">${data.tokens.map((t, i) => html`<div key=${t.id}>
-        ${i > 0 && html`<div class="hr"></div>`}
-        <div class="prov-row">
-          <div style="flex: 1; min-width: 0">
-            <div class="prov-name"><span>${t.label}</span><span class=${cx('pill', t.online && 'ok')}>${t.online ? 'Connected' : 'Offline'}</span></div>
-            <div class="prov-sub">${t.online ? html`<span class="mono">${t.hostname}</span> · ${t.os} · works in <span class="mono">${t.workspace}</span>` : 'Not connected'}</div>
-            <div class="prov-sub">Created ${when(t.created_at)} · last used ${when(t.last_used)}</div>
-          </div>
-          <button class="btn btn-g" style="color: var(--bad)" onClick=${() => revoke(t)}>Revoke</button>
-        </div></div>`)}</div>`}
-    </section>
-    <section class="card add-card" aria-labelledby="h-rget">
-      <div><h2 id="h-rget" class="h2">Get the program</h2><p class="sub">No installer. Run it, paste <span class="mono">${location.origin}</span> and the token, then choose a folder. Type w to change the folder, q to quit.</p></div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap">${[['remote.exe', 'Windows (remote.exe)'], ['remote', 'Linux (remote)']].map(([name, text]) => data.downloads[name]
-        ? html`<a key=${name} class="btn" href=${`/api/remote/download/${name}`} download=${name}><${Icon} name="download" />${text}</a>`
-        : html`<button key=${name} class="btn" disabled title="This server has no build of it"><${Icon} name="download" />${text}</button>`)}</div>
-    </section>
   <//>`;
 }
 

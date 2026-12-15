@@ -13,6 +13,7 @@ import { SignIn, SystemState, OfflineBanner, Loading } from './states.js';
 import { FilesScreen, FilePicker } from './files.js';
 import { ProjectDialog, MoveDialog, UsageDialog } from './projects.js';
 import { TerminalScreen } from './terminal.js';
+import { RemoteScreen } from './remote.js';
 import { VoiceMode } from './voice.js';
 import { loadConfig, loadChats, loadProjects, onRoute, newChat, openPalette, openPicker, toggleSidebar, stop, renameChat, chatTarget, switchModel } from './actions.js';
 
@@ -73,6 +74,7 @@ function Shell() {
     : route.name === 'chat' ? html`<${ChatScreen} />`
     : route.name === 'settings' ? html`<${Settings} />`
     : route.name === 'files' ? html`<${FilesScreen} />`
+    : route.name === 'remote' ? html`<${RemoteScreen} />`
     : route.name === 'terminal' && config?.terminal ? html`<${TerminalScreen} />`
     : html`<${SystemState} kind="missing" />`;
   if (route.name === 'settings') return html`<div class="shell">${screen}</div>`;

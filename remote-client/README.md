@@ -4,7 +4,7 @@ Lets an AgentWebUI agent work on this PC. It dials OUT to your AgentWebUI addres
 It runs every request it gets (read, write, edit, search, run commands) with no prompts and no path checks, so use
 it only on a PC you want the agent to control.
 
-1. In AgentWebUI open Settings › Remote connection, create a token and download `remote.exe` or `remote`.
+1. In AgentWebUI open Remote connection (in the sidebar), create a token and download `remote.exe` or `remote`.
 2. Run it. First time it asks for the AgentWebUI address and the token, and saves them in `%APPDATA%\remote\` or
    `~/.config/remote/`.
 3. Pick the workspace folder: `--workspace DIR`, or a recent one by number, a typed path, or `p` for a folder
