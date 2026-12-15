@@ -143,16 +143,12 @@ class Pc:
 
     def __init__(self, tmp: Path, name: str) -> None:
         self.dir, self.name, self.out, self.proc = tmp / name, name, "", None
-        self.config = self.dir / "cfg" / "remote"
-        self.config.mkdir(parents=True)
-
-    def write_config(self, url: str, token: str, recent: tuple | list = ()) -> None:
-        (self.config / "config.json").write_text(json.dumps({"url": url, "token": token, "recent": list(recent)}))
+        self.dir.mkdir()  # its HOME and config folders: the program must leave them empty
 
     async def start(self, *flags: str) -> None:
-        env = {**os.environ, "XDG_CONFIG_HOME": str(self.dir / "cfg")}
+        env = {**os.environ, "HOME": str(self.dir), "XDG_CONFIG_HOME": str(self.dir / "cfg"), "APPDATA": str(self.dir)}
         self.proc = await asyncio.create_subprocess_exec(
-            str(BINARY), *flags, env=env, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            str(BINARY), *flags, env=env, cwd=self.dir, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT)
         self.reader = asyncio.create_task(self._read())
 
@@ -181,11 +177,10 @@ async def test_two_real_binaries_serve_every_tool(settings_for, client_for, tmp_
     outside = tmp_path / "outside"
     one, two = Pc(tmp_path, "one"), Pc(tmp_path, "two")
     try:
-        # first run asks for the address, the token and the workspace
+        # it asks for the address, the token and the workspace
         await one.start()
         await one.type(f"{url}\n{tokens['one']['token']}\n{homes['one']}\n")
-        two.write_config(url, tokens["two"]["token"])
-        await two.start("--workspace", str(homes["two"]))
+        await two.start("--url", url, "--token", tokens["two"]["token"], "--workspace", str(homes["two"]))
 
         async def info(label):
             rows = (await (await client.get("/api/remote")).json())["tokens"]
@@ -244,12 +239,8 @@ async def test_two_real_binaries_serve_every_tool(settings_for, client_for, tmp_
         await until(lambda: _workspace_is(info, "one", homes["one"]))
         assert "src" in (await tool(client, "list_dir", connection="one", path="."))[0]
 
-        # the picker: a restart lists recent workspaces by number
-        await one.stop()
-        await until(lambda: _offline(client, "one"))
-        one.write_config(url, tokens["one"]["token"], [str(outside), str(homes["one"])])
-        await one.start()
-        await one.type("1\n")
+        # the picker lists this run's recent workspaces by number (newest first: homes["one"], then outside)
+        await one.type("w\n2\n")
         await until(lambda: _workspace_is(info, "one", outside))
 
         # killing a binary shows as offline within 5 s, immediately failing calls
@@ -262,6 +253,7 @@ async def test_two_real_binaries_serve_every_tool(settings_for, client_for, tmp_
         await asyncio.wait_for(two.proc.wait(), 5)
         await two.reader
         assert "token revoked" in two.out and two.proc.returncode == 1
+        assert list(one.dir.iterdir()) == [] and list(two.dir.iterdir()) == []  # nothing was written to disk
     finally:
         await one.stop()
         await two.stop()

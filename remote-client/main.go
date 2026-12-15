@@ -20,15 +20,15 @@ import (
 	"github.com/coder/websocket"
 )
 
+// Nothing is written to disk: the address, the token and the recent folders live only as long as the process.
 type config struct {
-	URL    string   `json:"url"`
-	Token  string   `json:"token"`
-	Recent []string `json:"recent"`
+	URL    string
+	Token  string
+	Recent []string
 }
 
 var (
 	cfg     config
-	cfgPath string
 	lines   = make(chan string)
 	changed = make(chan struct{}, 1) // the workspace changed: tell the server
 )
@@ -45,15 +45,7 @@ func ask(prompt string) string {
 	return strings.TrimSpace(line)
 }
 
-func save() {
-	b, _ := json.MarshalIndent(cfg, "", "  ")
-	os.MkdirAll(filepath.Dir(cfgPath), 0o700)
-	if err := os.WriteFile(cfgPath, b, 0o600); err != nil {
-		fmt.Println("cannot save settings:", err)
-	}
-}
-
-// useWorkspace makes dir the workspace, remembers it and tells the server.
+// useWorkspace makes dir the workspace, remembers it for this run and tells the server.
 func useWorkspace(dir string) error {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
@@ -72,7 +64,6 @@ func useWorkspace(dir string) error {
 		}
 	}
 	cfg.Recent = recent
-	save()
 	select {
 	case changed <- struct{}{}:
 	default:
@@ -230,15 +221,9 @@ func connectLoop() {
 
 func main() {
 	flagWorkspace := flag.String("workspace", "", "workspace folder (otherwise you are asked)")
+	flag.StringVar(&cfg.URL, "url", "", "AgentWebUI address (otherwise you are asked)")
+	flag.StringVar(&cfg.Token, "token", "", "token from the Remote connection page (otherwise you are asked)")
 	flag.Parse()
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		dir = "."
-	}
-	cfgPath = filepath.Join(dir, "remote", "config.json")
-	if b, err := os.ReadFile(cfgPath); err == nil {
-		json.Unmarshal(b, &cfg)
-	}
 	go func() {
 		sc := bufio.NewScanner(os.Stdin)
 		for sc.Scan() {
@@ -246,9 +231,11 @@ func main() {
 		}
 		close(lines)
 	}()
-	if cfg.URL == "" || cfg.Token == "" {
-		cfg.URL, cfg.Token = ask("AgentWebUI URL (like https://agents.example.com): "), ask("Token: ")
-		save()
+	if cfg.URL == "" {
+		cfg.URL = ask("AgentWebUI URL (like https://agents.example.com): ")
+	}
+	if cfg.Token == "" {
+		cfg.Token = ask("Token: ")
 	}
 	if *flagWorkspace != "" {
 		if err := useWorkspace(*flagWorkspace); err != nil {
