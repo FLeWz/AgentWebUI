@@ -49,6 +49,7 @@ export function Sidebar({ drawer = false }) {
       <button class="nav" onClick=${() => { close(); openPicker({ tab: 'agents' }); }}><${Icon} name="agent" /><span class="t">Agents</span>${agents.length > 0 && html`<span class="count">${agents.length}</span>`}</button>
       <button class="nav" onClick=${() => { close(); store.set({ overlay: { type: 'project' } }); }}><${Icon} name="layers" /><span class="t">New project</span></button>
       ${config?.terminal && html`<button class=${cx('nav', route.name === 'terminal' && 'on')} onClick=${() => go('#/terminal')}><${Icon} name="terminal" /><span class="t">Terminal</span></button>`}
+      <button class=${cx('nav', route.name === 'settings' && route.section === 'remote' && 'on')} onClick=${() => go('#/settings/remote')}><${Icon} name="machine" /><span class="t">Remote connection</span></button>
     </div>
     <div class="side-list">
       ${drawer && agents.length > 0 && html`<div class="lbl">Agents</div>

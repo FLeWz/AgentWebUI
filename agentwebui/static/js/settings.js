@@ -12,10 +12,10 @@ import { confirm } from './ui.js';
 const NAV = [
   ['You', [['chat', 'chat', 'Chat'], ['appearance', 'palette', 'Appearance'], ['voice', 'mic', 'Voice'],
     ['notifications', 'notification', 'Notifications'], ['keyboard', 'key', 'Keyboard']]],
-  ['Connections', [['providers', 'plug', 'Providers'], ['workspaces', 'workspace', 'Workspaces & Git'],
-    ['remote', 'machine', 'Remote connection']]],
+  ['Connections', [['providers', 'plug', 'Providers'], ['workspaces', 'workspace', 'Workspaces & Git']]],
 ];
-const BUILT = new Set(NAV.flatMap(([, items]) => items.map(([id]) => id)));
+// Remote connection is reached from the sidebar, so it has a page here but no entry in this list.
+const BUILT = new Set([...NAV.flatMap(([, items]) => items.map(([id]) => id)), 'remote']);
 
 export function Settings() {
   const route = useStore((s) => s.route);
@@ -29,7 +29,7 @@ export function Settings() {
     <main class="settings-main">
       <div class="settings-phone-head phone-only"><button class="ib" aria-label="Back to chats" onClick=${() => navigate('#/')}><${Icon} name="chevron-left" /></button>
         <select class="sel" value=${section} onChange=${(e) => navigate(`#/settings/${e.target.value}`)} aria-label="Settings section">
-          ${[...BUILT].map((id) => html`<option value=${id}>${NAV.flatMap(([, i]) => i).find((x) => x[0] === id)[2]}</option>`)}</select></div>
+          ${[...BUILT].map((id) => html`<option value=${id}>${(NAV.flatMap(([, i]) => i).find((x) => x[0] === id) || [0, 0, 'Remote connection'])[2]}</option>`)}</select></div>
       ${section === 'chat' && html`<${ChatSettings} />`}
       ${section === 'voice' && html`<${Voice} />`}
       ${section === 'workspaces' && html`<${Workspaces} />`}
