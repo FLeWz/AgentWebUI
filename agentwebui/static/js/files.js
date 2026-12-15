@@ -1,7 +1,7 @@
 // Files and Git (Workspace, Workspace panels and Workspace states boards): browse the folders .env shares
 // (FILES_ROOTS), view and edit a file, upload, search, go to file, and run git on the server. Also the file and
 // folder picker the composer, the agent's folder button and "Save to workspace" use.
-import { html, useState, useEffect, useRef, useMemo, store, useStore, cx, api, toast, navigate, basename, dirname, within, size, ago,
+import { html, useState, useEffect, useRef, useMemo, store, useStore, cx, api, toast, navigate, basename, remoteFolder, dirname, within, size, ago,
   readBase64, rawUrl, isImage } from './lib.js';
 import { Icon } from './icons.js';
 import { Dialog, Menu, MenuItem, MenuSep, confirm, useToggle } from './ui.js';
@@ -393,7 +393,7 @@ function GoToFile({ folder, onOpen, onClose }) {
 
 // The file and folder picker. mode: 'files' (pick several to attach), 'folder' (where an agent works),
 // 'save' (a name in a folder for "Save to workspace").
-export function FilePicker({ mode = 'files', start, title, onPick, onClose, name: initialName = '', content }) {
+export function FilePicker({ mode = 'files', start, title, onPick, onClose, name: initialName = '', content, remote = false }) {
   const config = useStore((s) => s.config);
   const roots = config?.roots || [];
   const startAt = start && roots.some((r) => within(start, r.path)) ? start : '';
@@ -402,15 +402,23 @@ export function FilePicker({ mode = 'files', start, title, onPick, onClose, name
   const [picked, setPicked] = useState([]);
   const [name, setName] = useState(initialName);
   const [typed, setTyped] = useState('');
+  const [online, setOnline] = useState([]); // connected PCs: another source for the folder
+  const [source, setSource] = useState('');
+  useEffect(() => { if (remote) api('/api/remote').then((r) => setOnline(r.tokens.filter((t) => t.online))).catch(() => {}); }, []);
   useEffect(() => {
+    if (source) {
+      api(`/api/remote/browse?label=${q(source)}&path=${q(at)}`).then(setListing).catch((e) => { toast(e.message); setSource(''); setAt(''); });
+      return;
+    }
     if (!at) { setListing(null); return; }
     api(`/api/fs/list?path=${q(at)}`).then(setListing).catch((e) => { toast(e.message); setAt(''); });
-  }, [at]);
+  }, [at, source]);
+  const here = source ? listing?.path || '' : at;
   const toggle = (entry) => setPicked((p) => (p.some((x) => x.path === entry.path) ? p.filter((x) => x.path !== entry.path) : [...p, entry]));
   // Close first: a caller may open another layer from onPick (the project form comes back with the folder).
   const done = async () => {
     if (mode === 'files') { onClose(); onPick(picked); return; }
-    if (mode === 'folder') { onClose(); onPick(typed.trim() || at); return; }
+    if (mode === 'folder') { onClose(); onPick(source ? remoteFolder(source, here) : typed.trim() || at); return; }
     if (!name.trim() || !at) return;
     const path = `${at}/${name.trim()}`;
     try {
@@ -433,11 +441,14 @@ export function FilePicker({ mode = 'files', start, title, onPick, onClose, name
   const label = title || (mode === 'folder' ? 'Choose a folder' : mode === 'save' ? 'Save to workspace' : 'Attach from files');
   return html`<${Dialog} onClose=${onClose} label=${label} width=${560}>
     <div class="dh"><span class="ico"><${Icon} name=${mode === 'save' ? 'save' : 'folder'} /></span><div style="flex: 1; min-width: 0"><h3>${label}</h3>
-      <p class="mono" title=${at} style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left">\u200e${at || 'Shared folders'}</p></div></div>
+      <p class="mono" title=${here} style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left">\u200e${source ? `${source}: ${here}` : at || 'Shared folders'}</p></div></div>
     <div class="db" style="padding-top: 12px">
+      ${online.length > 0 && html`<div class="f" style="margin-bottom: 10px"><label for="folder-source">Source</label>
+        <select id="folder-source" class="sel" value=${source} onChange=${(e) => { setListing(null); setAt(''); setSource(e.target.value); }}>
+          <option value="">This server</option>${online.map((t) => html`<option key=${t.id} value=${t.label}>${t.label} · ${t.hostname}</option>`)}</select></div>`}
       <div class="picker-files">
-        ${!at && roots.map((r) => html`<button key=${r.path} class="fm-row" onClick=${() => setAt(r.path)} disabled=${!r.exists}><${Icon} name="folder" size=${15} style="color: var(--ac-tx)" /><span class="t">${r.name}</span><span class="meta mono">${r.path}</span></button>`)}
-        ${at && html`<button class="fm-row" onClick=${() => setAt(listing?.parent || '')}><${Icon} name="chevron-left" size=${15} /><span class="t">${listing?.parent ? '..' : 'Shared folders'}</span></button>`}
+        ${!at && !source && roots.map((r) => html`<button key=${r.path} class="fm-row" onClick=${() => setAt(r.path)} disabled=${!r.exists}><${Icon} name="folder" size=${15} style="color: var(--ac-tx)" /><span class="t">${r.name}</span><span class="meta mono">${r.path}</span></button>`)}
+        ${(source ? listing?.parent : at) && html`<button class="fm-row" onClick=${() => setAt(listing?.parent || '')}><${Icon} name="chevron-left" size=${15} /><span class="t">${listing?.parent ? '..' : 'Shared folders'}</span></button>`}
         ${listing && listing.entries.filter((e) => e.dir || mode !== 'folder').map((entry) => {
           const on = picked.some((p) => p.path === entry.path);
           return html`<button key=${entry.path} class=${cx('fm-row', on && 'on')} role=${!entry.dir && mode === 'files' ? 'checkbox' : undefined} aria-checked=${!entry.dir && mode === 'files' ? on : undefined}
@@ -449,16 +460,16 @@ export function FilePicker({ mode = 'files', start, title, onPick, onClose, name
         ${listing && !listing.entries.length && html`<div class="side-empty" style="padding: 24px">Empty folder.</div>`}
       </div>
       ${mode === 'save' && html`<div class="f"><label for="save-name">File name</label><input id="save-name" class="inp mono" value=${name} onInput=${(e) => setName(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && done()} /></div>`}
-      ${mode === 'folder' && !roots.length && html`<div class="f"><label for="typed-folder">Folder on the server</label>
+      ${mode === 'folder' && !roots.length && !source && html`<div class="f"><label for="typed-folder">Folder on the server</label>
         <input id="typed-folder" class="inp mono" value=${typed} onInput=${(e) => setTyped(e.target.value)} placeholder="~/code/my-project" data-autofocus />
         <small>The path must already exist. Set FILES_ROOTS in .env to browse instead.</small></div>`}
     </div>
     <div class="df">
       ${mode === 'files' && html`<span class="meta" style="margin-right: auto">${picked.length ? `${picked.length} selected` : 'Pick one or more files'}</span>`}
-      ${mode !== 'files' && at && html`<button class="btn btn-g" style="margin-right: auto" onClick=${makeFolder}><${Icon} name="folder-plus" />New folder</button>`}
+      ${mode !== 'files' && at && !source && html`<button class="btn btn-g" style="margin-right: auto" onClick=${makeFolder}><${Icon} name="folder-plus" />New folder</button>`}
       <button class="btn btn-g" onClick=${onClose}>Cancel</button>
-      <button class="btn btn-p" onClick=${done} disabled=${mode === 'files' ? !picked.length : mode === 'folder' ? !(at || typed.trim()) : !(at && name.trim())}>
-        ${mode === 'files' ? 'Attach' : mode === 'folder' ? (at ? `Use ${basename(at)}` : typed.trim() ? 'Use this folder' : 'Open a folder first') : 'Save'}</button>
+      <button class="btn btn-p" onClick=${done} disabled=${mode === 'files' ? !picked.length : mode === 'folder' ? !(here || typed.trim()) : !(at && name.trim())}>
+        ${mode === 'files' ? 'Attach' : mode === 'folder' ? (here ? `Use ${basename(here)}` : typed.trim() ? 'Use this folder' : 'Open a folder first') : 'Save'}</button>
     </div>
   <//>`;
 }

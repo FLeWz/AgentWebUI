@@ -171,6 +171,14 @@ export function dirname(path) {
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 export const mod = isMac ? '⌘' : 'Ctrl+';
 
+// A folder on a connected PC travels as "remote://<label>|<path>" until the chat is made, then lives in chat.config.
+export const remoteFolder = (label, path) => `remote://${encodeURIComponent(label)}|${path}`;
+export function folderText(chat, cwd) {
+  const m = !chat && /^remote:\/\/([^|]*)\|(.*)$/.exec(cwd || '');
+  if (m) return `${decodeURIComponent(m[1])}: ${m[2]}`;
+  return chat?.config?.remote ? `${chat.config.remote}: ${chat.config.remote_path}` : (chat ? chat.cwd : cwd);
+}
+
 export function basename(path) {
   const parts = String(path || '').split(/[\\/]/).filter(Boolean);
   return parts[parts.length - 1] || path || '';

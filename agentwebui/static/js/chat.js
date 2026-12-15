@@ -1,5 +1,5 @@
 // The conversation screen (Main and Agent chat boards) with its context panel.
-import { html, useEffect, useRef, useState, useLayoutEffect, store, useStore, cx, basename, secs, toast, navigate, size, isImage, fileUrl } from './lib.js';
+import { html, useEffect, useRef, useState, useLayoutEffect, store, useStore, cx, basename, folderText, secs, toast, navigate, size, isImage, fileUrl } from './lib.js';
 import { Icon } from './icons.js';
 import { Menu, MenuItem, MenuSep, confirm, useToggle } from './ui.js';
 import { UserMessage, Reply, NoteLine, localUrl } from './messages.js';
@@ -88,7 +88,9 @@ function ChatHeader({ chat, live }) {
   return html`<header class="chat-header">
     <button class="ib phone-only" aria-label="Open menu" onClick=${() => store.set({ drawer: true })}><${Icon} name="menu" /></button>
     <div class="crumbs">
-      ${isAgent
+      ${isAgent && chat.config?.remote
+        ? html`<span class="crumb-root" title=${folderText(chat)}><${Icon} name="machine" size=${13} />${chat.config.remote}</span>`
+        : isAgent
         ? html`<a class="crumb-root" href=${config?.roots?.length ? `#/files?path=${encodeURIComponent(chat.cwd)}` : '#/'} title=${chat.cwd}
             onClick=${(e) => { if (!config?.roots?.length) { e.preventDefault(); } }}><${Icon} name="folder" size=${13} />${basename(chat.cwd)}</a>`
         : project ? html`<span class="crumb-root"><${Icon} name="layers" size=${13} />${project.name}</span>`
@@ -297,7 +299,7 @@ function AgentContext({ chat, live }) {
   return html`<div class="kv-list">
       <div><span>Agent</span><span>${info?.name || chat.target}</span></div>
       <div><span>Command</span><span class="mono">${info?.agent?.command || '—'}</span></div>
-      <div><span>Folder</span><span class="mono" title=${chat.cwd}>${chat.cwd}</span></div>
+      <div><span>Folder</span><span class="mono" title=${folderText(chat)}>${folderText(chat)}</span></div>
       ${options.filter((o) => o.category !== 'mode').map((o) => html`<div key=${o.id}><span>${o.name}</span><span>${o.type === 'boolean' ? (o.currentValue ? 'On' : 'Off') : (o.options || []).flatMap((x) => x.options || [x]).find((c) => c.value === o.currentValue)?.name || o.currentValue}</span></div>`)}
       <div><span>Mode</span><span>${mode?.name || 'The agent’s default'}</span></div>
       <div><span>Status</span><span>${live?.waiting ? 'Waiting for you' : live?.running ? 'Working' : chat.agent?.connected ? 'Connected' : 'Starts when you send'}</span></div>

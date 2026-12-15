@@ -1,8 +1,7 @@
 // The Remote connection screen: make tokens for other PCs, see who is connected, start a chat on one, get the program.
-import { html, useState, useEffect, store, cx, copyText, api, toast } from './lib.js';
+import { html, useState, useEffect, cx, copyText, api, toast } from './lib.js';
 import { Icon } from './icons.js';
 import { confirm } from './ui.js';
-import { newChat, targets, defaultTarget } from './actions.js';
 
 const when = (t) => (t ? new Date(t * 1000).toLocaleString() : 'never');
 
@@ -19,12 +18,6 @@ export function RemoteScreen() {
   const revoke = (t) => confirm({ title: `Revoke ${t.label}?`, danger: true, action: 'Revoke',
     body: 'The other PC is disconnected now and its token stops working for good.',
     onConfirm: async () => { try { await api(`/api/remote/${t.id}`, { method: 'DELETE' }); if (fresh?.id === t.id) setFresh(null); load(); } catch (e) { toast(e.message); } } });
-  const chatOn = (t) => {
-    const agent = targets().find((x) => x.kind === 'agent' && x.value === defaultTarget()) || targets().find((x) => x.kind === 'agent');
-    if (!agent) { toast('Add an agent first: remote tools only work in agent chats.'); return; }
-    store.set({ draftText: `Work on the remote connection “${t.label}”: ` });
-    newChat(agent.value);
-  };
   return html`<div class="settings-main"><div class="settings-page">
     <div><h1>Remote connection</h1><p class="lead">Let an agent work on another PC. Run the small program there, give it this page’s address and a token, and pick a folder. It connects out to this server, so nothing opens on either side.</p></div>
     <section class="card add-card" aria-labelledby="h-rnew">
@@ -45,7 +38,6 @@ export function RemoteScreen() {
             <div class="prov-sub">${t.online ? html`<span class="mono">${t.hostname}</span> · ${t.os} · works in <span class="mono">${t.workspace}</span>` : 'Not connected'}</div>
             <div class="prov-sub">Created ${when(t.created_at)} · last used ${when(t.last_used)}</div>
           </div>
-          ${t.online && html`<button class="btn" onClick=${() => chatOn(t)}><${Icon} name="new-chat" />New chat</button>`}
           <button class="btn btn-g" style="color: var(--bad)" onClick=${() => revoke(t)}>Revoke</button>
         </div></div>`)}</div>`}
     </section>

@@ -55,6 +55,8 @@ func (a args) num(k string, def int) int {
 // call runs one tool. setWorkspace is how set_workspace reaches the console and the server.
 func call(tool string, a args, setWorkspace func(string) error) (string, error) {
 	switch tool {
+	case "browse": // the folder picker's view of a folder: not an agent tool
+		return browse(a.str("path"))
 	case "list_dir":
 		return listDir(abs(a.str("path")), a.num("depth", 1))
 	case "read_file":
@@ -86,6 +88,29 @@ func call(tool string, a args, setWorkspace func(string) error) (string, error) 
 		return "workspace is now " + p, nil
 	}
 	return "", fmt.Errorf("unknown tool %q", tool)
+}
+
+func browse(p string) (string, error) {
+	dir := getWorkspace()
+	if p != "" {
+		dir = abs(p)
+	}
+	items, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	entries := []map[string]any{}
+	for _, it := range items {
+		if info, err := os.Stat(filepath.Join(dir, it.Name())); err == nil && info.IsDir() {
+			entries = append(entries, map[string]any{"name": it.Name(), "path": filepath.Join(dir, it.Name()), "dir": true})
+		}
+	}
+	parent := filepath.Dir(dir)
+	if parent == dir {
+		parent = ""
+	}
+	b, _ := json.Marshal(map[string]any{"path": dir, "parent": parent, "entries": entries})
+	return string(b), nil
 }
 
 func listDir(root string, depth int) (string, error) {

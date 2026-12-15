@@ -12,7 +12,7 @@ from pathlib import Path
 import aiohttp
 import pytest
 
-from agentwebui.remote import DIST, MCP_KEY
+from agentwebui.remote import DIST, MCP_KEY, remote_note
 
 from .conftest import events
 
@@ -121,6 +121,21 @@ async def test_agents_get_the_mcp_server_in_new_sessions(settings_for, client_fo
     assert server["headers"] == [{"name": "Authorization", "value": f"Bearer {client.app[MCP_KEY]}"}]
 
 
+async def test_a_chat_can_work_on_a_remote_folder(settings_for, client_for, monkeypatch):
+    monkeypatch.setenv("FAKE_MODE", "echo")
+    client = await client_for(settings_for())
+    await make_token(client, "my pc")
+    made = await client.post("/api/chats", json={"target": "agent:fake", "cwd": "remote://my%20pc|/srv/app"})
+    chat = await made.json()
+    assert made.status == 201 and chat["config"]["remote"] == "my pc" and chat["config"]["remote_path"] == "/srv/app"
+    assert not chat["cwd"].startswith("remote")  # the agent itself still starts in its own local folder
+    note = remote_note(client.app, chat)
+    assert 'remote PC "my pc"' in note and "/srv/app" in note and "offline" in note
+    assert remote_note(client.app, {"config": {}}) == ""
+    assert (await client.post("/api/chats", json={"target": "agent:fake", "cwd": "remote://nope|/x"})).status == 422
+    assert (await client.get("/api/remote/browse?label=my%20pc")).status == 409  # known but offline
+
+
 # --- the real binary ---
 
 class Pc:
@@ -181,6 +196,11 @@ async def test_two_real_binaries_serve_every_tool(settings_for, client_for, tmp_
         assert (await info("one"))["workspace"] == str(homes["one"]) and (await info("two"))["os"] == "linux/amd64"
         text, error = await tool(client, "remote_connections")
         assert not error and len(json.loads(text)) == 2
+        (homes["one"] / "sub").mkdir()
+        (homes["one"] / "file.txt").write_text("x")
+        browsed = await (await client.get("/api/remote/browse?label=one")).json()  # the folder picker's view
+        assert browsed["path"] == str(homes["one"]) and browsed["parent"] == str(tmp_path)
+        assert [e["name"] for e in browsed["entries"]] == ["sub"]  # folders only
         assert (await tool(client, "list_dir", path="."))[1] is True  # two online: the label is needed
 
         # every tool, on each connection by label; relative paths resolve against that connection's workspace

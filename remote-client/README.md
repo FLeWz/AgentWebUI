@@ -9,7 +9,7 @@ it only on a PC you want the agent to control.
    `~/.config/remote/`.
 3. Pick the workspace folder: `--workspace DIR`, or a recent one by number, a typed path, or `p` for a folder
    picker (Windows, or Linux with `zenity`). Relative paths from the agent resolve against it.
-4. In the console, `w` changes the workspace and `q` quits. Start a NEW agent chat to see the tools.
+4. In the console, `w` changes the workspace and `q` quits. Start a NEW agent chat and pick this PC as the *Source* in its folder picker.
 
 It reconnects by itself, and prints `token revoked` and exits when you revoke the token. HTTPS proxies come from
 `HTTPS_PROXY`/`HTTP_PROXY` (Windows system proxy settings are not read).

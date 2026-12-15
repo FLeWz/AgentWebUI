@@ -10,7 +10,7 @@ change settings or behavior, and its entry says how.
 
 - A Remote connection page in the sidebar: make a token, run the small `remote` program (Windows or Linux, in `remote-client/`)
   on another PC, and agents can read and write files and run commands there. The PC only connects out to this
-  server's address. New table `remote_tokens`, created on start.
+  server's address. A new agent chat can choose a connected PC as the source in its folder picker. New table `remote_tokens`, created on start.
 - A Terminal page (`TERMINAL=true`): several shell sessions on the server's machine, each closed after
   `TERMINAL_IDLE_MINUTES` (60) without input. Off by default; anyone who can sign in gets a shell, so set `PASSWORD`.
 - Docs for running it on your own computer (a model, an agent, where agents work, how to tell it started and how

@@ -11,6 +11,7 @@ import json
 import secrets
 import sqlite3
 from pathlib import Path
+from urllib.parse import unquote
 from typing import Any
 
 from aiohttp import WSMsgType, web
@@ -127,6 +128,39 @@ async def revoke_remote(request: web.Request) -> web.Response:
     return web.Response(status=204)
 
 
+async def browse(request: web.Request) -> web.Response:
+    """Folders of a connected PC, for the folder picker. An empty path is its workspace."""
+    label = request.query.get("label", "")
+    conn = next((c for c in request.app[REMOTES].values() if c.label == label), None)
+    if conn is None:
+        raise _http(409, f"connection {label} is offline")
+    try:
+        return web.json_response(json.loads(await conn.call("browse", {"path": request.query.get("path", "")}, 30)))
+    except RemoteError as exc:
+        raise _http(409, str(exc)) from None
+
+
+def remote_target(cwd: Any) -> tuple[str, str] | None:
+    """(label, path) from the page's `remote://<label>|<path>` folder, else None."""
+    if not isinstance(cwd, str) or not cwd.startswith("remote://") or "|" not in cwd:
+        return None
+    label, _, path = cwd[9:].partition("|")
+    return (unquote(label), path) if label and path else None
+
+
+def remote_note(app: web.Application, chat: dict[str, Any]) -> str:
+    """What an agent in a chat on a remote PC must be told: its folder is there, and the tools are the way in."""
+    label, path = chat["config"].get("remote"), chat["config"].get("remote_path")
+    if not label:
+        return ""
+    conn = next((c for c in app[REMOTES].values() if c.label == label), None)
+    where = f" ({conn.info.get('hostname')}, {conn.info.get('os')})" if conn else " (offline right now)"
+    return (f'<context from="AgentWebUI">This chat works on the remote PC "{label}"{where}, in the folder {path}. '
+            f'Do all the work there with the tools of the `remote` MCP server (read_file, write_file, edit_file, list_dir, '
+            f'search, run_command): pass connection="{label}", absolute paths inside that folder, and that folder as cwd for '
+            f'commands. Do not use your own file or shell tools for it: the folder on this machine is not the project.</context>')
+
+
 async def download(request: web.Request) -> web.StreamResponse:
     name = request.match_info["name"]
     if name not in BINARIES or not (DIST / name).is_file():
@@ -234,7 +268,8 @@ def add_routes(app: web.Application, store: Store) -> str:
     """Wire the routes into the app; returns the key agents must send to the MCP route."""
     app[RSTORE], app[REMOTES], app[MCP_KEY] = store, {}, secrets.token_urlsafe(32)
     app.add_routes([web.get("/api/remote", list_remotes), web.post("/api/remote", create_remote),
-                    web.delete("/api/remote/{id}", revoke_remote), web.get("/api/remote/download/{name}", download),
+                    web.delete("/api/remote/{id}", revoke_remote), web.get("/api/remote/browse", browse),
+                    web.get("/api/remote/download/{name}", download),
                     web.get("/api/remote/ws", remote_socket), web.post("/api/remote/mcp", mcp)])
     return app[MCP_KEY]
 
