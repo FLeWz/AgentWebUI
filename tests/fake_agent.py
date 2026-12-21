@@ -13,6 +13,7 @@ MODE = os.environ.get("FAKE_MODE", "full")
 CONFIG = os.environ.get("FAKE_CONFIG", "")
 LOG = os.environ.get("FAKE_LOG")
 sessions: dict[str, str] = {}
+mcp: dict[str, list] = {}  # the mcpServers each session/new asked for
 state: dict[str, dict] = {}  # per session: model, effort, fast
 EFFORTS = {"opus": ["low", "high", "max"], "sonnet": ["low", "high"]}
 
@@ -84,10 +85,11 @@ def main() -> None:
         if method == "initialize":
             send({"jsonrpc": "2.0", "id": number, "result": {
                 "protocolVersion": 1, "authMethods": [], "agentCapabilities": {
-                    "loadSession": True, "promptCapabilities": {"image": True, "embeddedContext": True}}}})
+                    "loadSession": True, "mcpCapabilities": {"http": True}, "promptCapabilities": {"image": True, "embeddedContext": True}}}})
         elif method == "session/new":
             session = f"sess-{len(sessions) + 1}"
             sessions[session] = params["cwd"]
+            mcp[session] = params.get("mcpServers") or []
             send({"jsonrpc": "2.0", "id": number, "result": {"sessionId": session, "modes": {
                 "currentModeId": "ask", "availableModes": [
                     {"id": "ask", "name": "Ask first", "description": "Asks before every edit"},
@@ -120,6 +122,8 @@ def main() -> None:
             session = params["sessionId"]
             if MODE == "echo":
                 said = text_of(params["prompt"][-1:])
+                if said == "mcp servers":
+                    said = json.dumps(mcp[session])
                 if said == "change model" and CONFIG == "options":
                     state[session]["model"] = "sonnet"
                     note(session, {"sessionUpdate": "config_option_update", "configOptions": options(session)})

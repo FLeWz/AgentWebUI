@@ -80,6 +80,7 @@ export function parseRoute(hash = location.hash) {
   if (first === 'settings') return { name: 'settings', section: second || 'appearance' };
   if (first === 'files') return { name: 'files', path: params.get('path') || '', file: params.get('file') || '' };
   if (first === 'terminal') return { name: 'terminal' };
+  if (first === 'remote') return { name: 'remote' };
   if (!first) return { name: 'home' };
   return { name: 'missing' };
 }
@@ -114,6 +115,7 @@ export async function openChat(id) {
     const chat = await api(`/api/chats/${id}`);
     if (store.get().route.id !== id) return;
     store.set({ chat });
+    markUnread(id, false);
     if (chat.running && !store.get().live[id]?.following) {
       setLive(id, { running: true, parts: [], following: true });
       const response = await api(`/api/chats/${id}/events`, { raw: true });
@@ -123,6 +125,16 @@ export async function openChat(id) {
     if (e.status === 404) store.set({ chat: { id, missing: true, messages: [] } });
     else if (e.status !== 401) store.set({ chat: { id, error: e.message, messages: [] } });
   }
+}
+
+// Chats whose reply finished while you were elsewhere get a dot in the sidebar until you open them.
+function markUnread(id, on) {
+  const now = store.get().unread || local.get('unread', {});
+  if (!!now[id] === on) return;
+  const next = { ...now };
+  if (on) next[id] = 1; else delete next[id];
+  store.set({ unread: next });
+  local.set('unread', next);
 }
 
 // --- live replies ---
@@ -208,6 +220,7 @@ async function follow(id, response) {
     setLive(id, live);
     if (events.some((e) => e.type === 'end')) {
       loadChats();
+      if (elsewhere(id)) markUnread(id, true);
       notifyDone(id, live);
     }
     if (events.some((e) => e.type === 'permission')) notifyWaiting(id);

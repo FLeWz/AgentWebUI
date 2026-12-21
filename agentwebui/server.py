@@ -23,6 +23,7 @@ from . import __version__, workspace
 from .acp import AgentError, AgentProcess, Agents, Session, choices_of, parse_options, restrict_models
 from .config import Settings, is_loopback
 from .providers import ProviderError, Providers
+from .remote import add_routes as add_remote_routes, mcp_servers, remote_note, remote_target
 from .store import Store
 from .terminal import (TERMINALS, Terminals, create_terminal, delete_terminal, list_terminals, terminal_socket)
 from .turns import Turn
@@ -31,7 +32,8 @@ log = logging.getLogger("agentwebui")
 STATIC = Path(__file__).parent / "static"
 COOKIE = "awl_session"
 CANCEL_GRACE = 15
-OPEN_PATHS = {"/", "/embed", "/api/health", "/api/session", "/api/login", "/manifest.webmanifest", "/brand/logo"}
+OPEN_PATHS = {"/", "/embed", "/api/health", "/api/session", "/api/login", "/manifest.webmanifest", "/brand/logo",
+              "/api/remote/ws", "/api/remote/mcp"}  # the last two check their own bearer token
 EMBED_MAX_AGE = 300  # seconds an /embed link may live
 TEXT_INLINE = 200 * 1024  # a text attachment up to this size goes into a model chat as text
 LOGIN_TRIES, LOGIN_WINDOW = 8, 600
@@ -76,6 +78,9 @@ def create_app(settings: Settings) -> web.Application:
         if cached is not None:
             cached = parse_options(cached)  # also re-applies the short model names to old caches
             app[STORE].set_agent_options(agent.id, restrict_models(cached, agent.models))
+    mcp = mcp_servers(settings.host, settings.port, add_remote_routes(app, app[STORE]))
+    for process in app[AGENTS].processes.values():
+        process.mcp = mcp  # the remote-connection tools, for agents that accept HTTP MCP servers
     app[TURNS] = {}
     app[LOGINS] = {}
     app[EMBEDS] = {}
@@ -493,7 +498,10 @@ async def create_chat(request: web.Request) -> web.Response:
         if agent is None:
             return _error(422, f"unknown agent {target!r}")
         chosen = None if settings.lock_folder else body.get("cwd") or (project and project["folder"])
-        cwd = os.path.expanduser(str(chosen or agent.cwd))
+        remote = remote_target(chosen)  # a folder on a connected PC: the agent itself still starts in its own folder
+        if remote and not any(t["label"] == remote[0] for t in store.remote_tokens()):
+            return _error(422, f"no remote connection called {remote[0]!r}")
+        cwd = os.path.expanduser(str(agent.cwd if remote else chosen or agent.cwd))
         if not os.path.isdir(cwd):
             return _error(422, f"{cwd} is not a folder")
         cwd = str(Path(cwd).resolve())
@@ -505,6 +513,8 @@ async def create_chat(request: web.Request) -> web.Response:
             chat_config = {k: v for k, v in chat_config.items() if not _is_model_option(store.agent_options(agent.id), k)}
         if agent.model and "model" not in chat_config:
             chat_config["model"] = agent.model
+        if remote:
+            chat_config.update(remote=remote[0], remote_path=remote[1])
     else:
         return _error(422, "target must be model:<provider>/<model> or agent:<id>")
     temporary = bool(body.get("temporary"))
@@ -1080,6 +1090,8 @@ def _agent_blocks(app: web.Application, process: AgentProcess, session: Session,
     blocks: list[dict[str, Any]] = []
     if session.fresh and (note := _instructions(app, chat, agent=True)):
         blocks.append({"type": "text", "text": f"<context from=\"AgentWebUI\">\n{note}\n</context>"})
+    if note := remote_note(app, chat):
+        blocks.append({"type": "text", "text": note})
     for file in (message.get("meta") or {}).get("files") or []:
         path = _blob(app, file["id"])
         if not path.is_file():

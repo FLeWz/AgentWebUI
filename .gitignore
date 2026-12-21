@@ -9,3 +9,4 @@ work/
 build/
 dist/
 .DS_Store
+!remote-client/dist/

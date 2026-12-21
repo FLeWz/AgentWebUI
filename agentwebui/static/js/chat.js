@@ -1,5 +1,5 @@
 // The conversation screen (Main and Agent chat boards) with its context panel.
-import { html, useEffect, useRef, useState, useLayoutEffect, store, useStore, cx, basename, secs, toast, navigate, size, isImage, fileUrl } from './lib.js';
+import { html, useEffect, useRef, useState, useLayoutEffect, store, useStore, cx, basename, folderText, secs, toast, navigate, size, isImage, fileUrl } from './lib.js';
 import { Icon } from './icons.js';
 import { Menu, MenuItem, MenuSep, confirm, useToggle } from './ui.js';
 import { UserMessage, Reply, NoteLine, localUrl } from './messages.js';
@@ -41,6 +41,7 @@ export function ChatScreen() {
     ${chat.temporary && html`<div class="banner temp"><${Icon} name="temporary" /><span>Temporary chat. It isn’t saved and disappears when you leave it.</span></div>`}
     <div class="chat-body">
       <div class="chat-main">
+        <div class="messages-wrap">
         <div class="messages" ref=${scroller} onScroll=${onScroll} aria-busy=${!!live?.running}>
           <div class="column">
             ${chat.loading && html`<div class="skeleton"><span></span><span></span><span style="width: 40%"></span></div>`}
@@ -50,6 +51,8 @@ export function ChatScreen() {
               : html`<${Reply} key=${m.id} chat=${chat} message=${m} last=${!showLive && i === lastReal} />`))}
             ${showLive && html`<${Reply} key="live" chat=${chat} live=${live} last=${true} />`}
           </div>
+        </div>
+        <${PromptRail} scroller=${scroller} messages=${messages} />
         </div>
         <div class="composer-wrap">
           <div class="column">
@@ -63,6 +66,30 @@ export function ChatScreen() {
     </div>
     <div class="sr" aria-live="polite">${announce}</div>
   </div>`;
+}
+
+// A tick per prompt on the right edge: hover shows the start of it, click jumps to it, the one in view is longer.
+function PromptRail({ scroller, messages }) {
+  const [active, setActive] = useState(null);
+  const prompts = messages.filter((m) => m.role === 'user');
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const update = () => {
+      const line = el.getBoundingClientRect().top + el.clientHeight * 0.4;
+      let cur = null;
+      for (const p of el.querySelectorAll('[data-user]')) { if (p.getBoundingClientRect().top <= line) cur = p.dataset.user; else break; }
+      setActive(cur || el.querySelector('[data-user]')?.dataset.user || null);
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    return () => el.removeEventListener('scroll', update);
+  }, [messages.length, messages[0]?.id]);
+  if (prompts.length < 2) return null;
+  const jump = (id) => scroller.current?.querySelector(`[data-user="${id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const label = (m) => { const w = (m.content || '').trim().split(/\s+/).filter(Boolean); return w.length ? w.slice(0, 8).join(' ') + (w.length > 8 ? '…' : '') : 'Attachment'; };
+  return html`<nav class="prompt-rail" aria-label="Your prompts">${prompts.map((m) =>
+    html`<button key=${m.id} class=${cx('tick', String(m.id) === active && 'on')} title=${label(m)} aria-label=${label(m)} onClick=${() => jump(m.id)}></button>`)}</nav>`;
 }
 
 function ChatHeader({ chat, live }) {
@@ -88,7 +115,9 @@ function ChatHeader({ chat, live }) {
   return html`<header class="chat-header">
     <button class="ib phone-only" aria-label="Open menu" onClick=${() => store.set({ drawer: true })}><${Icon} name="menu" /></button>
     <div class="crumbs">
-      ${isAgent
+      ${isAgent && chat.config?.remote
+        ? html`<span class="crumb-root" title=${folderText(chat)}><${Icon} name="machine" size=${13} />${chat.config.remote}</span>`
+        : isAgent
         ? html`<a class="crumb-root" href=${config?.roots?.length ? `#/files?path=${encodeURIComponent(chat.cwd)}` : '#/'} title=${chat.cwd}
             onClick=${(e) => { if (!config?.roots?.length) { e.preventDefault(); } }}><${Icon} name="folder" size=${13} />${basename(chat.cwd)}</a>`
         : project ? html`<span class="crumb-root"><${Icon} name="layers" size=${13} />${project.name}</span>`
@@ -297,7 +326,7 @@ function AgentContext({ chat, live }) {
   return html`<div class="kv-list">
       <div><span>Agent</span><span>${info?.name || chat.target}</span></div>
       <div><span>Command</span><span class="mono">${info?.agent?.command || '—'}</span></div>
-      <div><span>Folder</span><span class="mono" title=${chat.cwd}>${chat.cwd}</span></div>
+      <div><span>Folder</span><span class="mono" title=${folderText(chat)}>${folderText(chat)}</span></div>
       ${options.filter((o) => o.category !== 'mode').map((o) => html`<div key=${o.id}><span>${o.name}</span><span>${o.type === 'boolean' ? (o.currentValue ? 'On' : 'Off') : (o.options || []).flatMap((x) => x.options || [x]).find((c) => c.value === o.currentValue)?.name || o.currentValue}</span></div>`)}
       <div><span>Mode</span><span>${mode?.name || 'The agent’s default'}</span></div>
       <div><span>Status</span><span>${live?.waiting ? 'Waiting for you' : live?.running ? 'Working' : chat.agent?.connected ? 'Connected' : 'Starts when you send'}</span></div>

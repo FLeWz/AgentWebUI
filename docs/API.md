@@ -108,6 +108,17 @@ Files are served with `Content-Security-Policy: sandbox` and `nosniff`, so an HT
 | `DELETE /api/projects/{id}` | Delete it. `204` |
 | `GET /api/projects/{id}/usage` | Token totals of its chats: `{"input", "cache_read", "cache_write", "output", "replies"}`. `input` counts new tokens only |
 
+### Remote connections
+
+| Route | What it does |
+|---|---|
+| `GET /api/remote` | `{"tokens": [{id, label, created_at, last_used, online, hostname, os, workspace}], "downloads": {"remote.exe": bool, "remote": bool}}` |
+| `POST /api/remote` | `{"label"}` makes a token and returns it once as `token`. `201`; `409` if the label exists |
+| `DELETE /api/remote/{id}` | Revoke: delete the token and close its socket. `204` |
+| `GET /api/remote/download/{name}` | The `remote.exe` or `remote` binary |
+| `GET /api/remote/ws` | WebSocket for the binary, `Authorization: Bearer <token>` (`401` if revoked). It sends `{"hello": {hostname, os, workspace}}`, gets `{"id", "tool", "args"}` and answers `{"id", "ok", "result" \| "error"}` |
+| `POST /api/remote/mcp` | MCP over HTTP (JSON replies) for agents, `Authorization: Bearer <key>`; the key is made at each start and passed to agents in `session/new` |
+
 ### Files and Git inside `FILES_ROOTS`
 
 Every `path` must be inside a shared folder (`403` otherwise).

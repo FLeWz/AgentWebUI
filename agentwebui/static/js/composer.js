@@ -1,5 +1,5 @@
 // The composer (Main, Home, ChatMore, Agent chat and Agent blocks boards): Send turns into Stop while a reply runs.
-import { html, useState, useRef, useEffect, useLayoutEffect, store, useStore, cx, basename, providerGradient, AGENT_GRADIENT, local, toast, api, tokenLine, sumTokens } from './lib.js';
+import { html, useState, useRef, useEffect, useLayoutEffect, store, useStore, cx, basename, folderText, providerGradient, AGENT_GRADIENT, local, toast, api, tokenLine, sumTokens } from './lib.js';
 import { Icon } from './icons.js';
 import { Logo, targetLogo, agentLogo, modelLogo } from './logos.js';
 import { Menu, MenuItem, MenuHead, MenuSep, useToggle } from './ui.js';
@@ -205,7 +205,7 @@ function AgentBar({ chat, info, cwd, onCwd, live, onPick, draft, onDraft }) {
   const options = agentOptions(chat, live, agent, draft);
   const modes = live?.modes || chat?.agent?.modes;
   const current = modes?.available.find((m) => m.id === modes.current);
-  const folder = chat ? chat.cwd : cwd;
+  const folder = folderText(chat, cwd);
   const connected = !!(live?.running || chat?.agent?.connected);
   const running = !!live?.running;
   const status = live?.waiting ? ['var(--warn)', 'Waiting for you'] : running ? ['var(--ac-tx)', 'Working'] : connected ? ['var(--ok)', 'Connected'] : ['var(--tx-3)', chat ? 'Starts when you send' : 'Not started'];
@@ -229,7 +229,7 @@ function AgentBar({ chat, info, cwd, onCwd, live, onPick, draft, onDraft }) {
     if (chat) setConfig(chat.id, option, value);
     else onDraft?.({ ...(draft || {}), [option.id]: value });
   };
-  const pickFolder = () => store.set({ overlay: { type: 'files', mode: 'folder', start: cwd, onPick: onCwd, title: `Where should ${info.name} work?` } });
+  const pickFolder = () => store.set({ overlay: { type: 'files', mode: 'folder', remote: true, start: cwd, onPick: onCwd, title: `Where should ${info.name} work?` } });
   return html`<div class="agent-bar">
     <button class="ab" onClick=${chat ? undefined : onPick} disabled=${!!chat} title=${chat ? info.name : 'Choose an agent'}>
       <${Logo} name=${agentLogo(agent)} size=${14} icon="agent" />${info.name}${!chat && html`<${Icon} name="chevron-down" size=${13} />`}
