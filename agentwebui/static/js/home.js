@@ -25,7 +25,13 @@ export function Home() {
   const temporary = !!draftTemporary;
   const chosen = projects.find((p) => p.id === project);
   useEffect(() => { if (draftTarget) setTarget(draftTarget); }, [draftTarget]);
-  useEffect(() => { if (draftProject !== undefined) setProject(draftProject); }, [draftProject]);
+  // The folder is applied here too: the target effect below does not run when the project brings no new target.
+  useEffect(() => {
+    if (draftProject === undefined) return;
+    setProject(draftProject);
+    const folder = projects.find((p) => p.id === draftProject)?.folder;
+    if (folder && info?.agent) setCwd(folder);
+  }, [draftProject]);
   useEffect(() => {
     if (!info?.agent) return;
     setCwd(store.get().draftCwd || chosen?.folder || info.agent.cwd);

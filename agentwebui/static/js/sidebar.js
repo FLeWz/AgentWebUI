@@ -101,6 +101,7 @@ function ChatRow({ chat, on, live, go }) {
   useEffect(() => { if (renaming) { input.current?.focus(); input.current?.select(); } }, [renaming]);
   const running = chat.running || live?.running;
   const waiting = chat.waiting || live?.waiting;
+  const unread = useStore((s) => (s.unread || local.get('unread', {}))[chat.id]);
   const finish = async (save) => {
     const title = input.current?.value.trim();
     setRenaming(false);
@@ -121,7 +122,8 @@ function ChatRow({ chat, on, live, go }) {
       <span class="t">${chat.title || 'New chat'}</span>
       ${waiting
         ? html`<span class="dot" title="Waiting for you" style="background: var(--warn)"></span>`
-        : running && html`<span class="dot" title="Replying" style="background: var(--ac-tx)"></span>`}
+        : running ? html`<span class="spinner" title="Replying"></span>`
+        : unread && html`<span class="dot" title="New reply" style="width: 8px; height: 8px; animation: none; background: var(--ac-tx)"></span>`}
     </a>
     <button class="row-more" ref=${menu.ref} aria-label=${`Actions for ${chat.title || 'New chat'}`} aria-haspopup="menu"
       aria-expanded=${menu.open} onClick=${menu.toggle}><${Icon} name="more" size=${14} /></button>
