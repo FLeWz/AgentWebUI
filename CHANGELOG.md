@@ -8,6 +8,7 @@ change settings or behavior, and its entry says how.
 
 ### Added
 
+- A row of small lines on the right of a chat, one for each prompt you sent. Hover one to see the start of the prompt, click it to jump there. The line for the prompt in view is longer.
 - A Remote connection page in the sidebar: make a token, run the small `remote` program (Windows or Linux, in `remote-client/`)
   on another PC, and agents can read and write files and run commands there. The PC only connects out to this
   server's address. A new agent chat can choose a connected PC as the source in its folder picker. New table `remote_tokens`, created on start.

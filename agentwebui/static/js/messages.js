@@ -63,7 +63,7 @@ export function UserMessage({ chat, message, running }) {
         <button class="btn btn-g btn-sm" onClick=${() => setEditing(false)}>Cancel</button><button class="btn btn-p btn-sm" onClick=${save} disabled=${!text.trim()}>Send</button></div>
     </div></div>`;
   }
-  return html`<div class="msg-user">
+  return html`<div class="msg-user" data-user=${message.id}>
     ${files.length > 0 && html`<${Attachments} files=${files} />`}
     ${message.content && html`<div class="bubble">${message.content}</div>`}
     <div class="msg-user-actions">

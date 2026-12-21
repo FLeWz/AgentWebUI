@@ -41,6 +41,7 @@ export function ChatScreen() {
     ${chat.temporary && html`<div class="banner temp"><${Icon} name="temporary" /><span>Temporary chat. It isn’t saved and disappears when you leave it.</span></div>`}
     <div class="chat-body">
       <div class="chat-main">
+        <div class="messages-wrap">
         <div class="messages" ref=${scroller} onScroll=${onScroll} aria-busy=${!!live?.running}>
           <div class="column">
             ${chat.loading && html`<div class="skeleton"><span></span><span></span><span style="width: 40%"></span></div>`}
@@ -50,6 +51,8 @@ export function ChatScreen() {
               : html`<${Reply} key=${m.id} chat=${chat} message=${m} last=${!showLive && i === lastReal} />`))}
             ${showLive && html`<${Reply} key="live" chat=${chat} live=${live} last=${true} />`}
           </div>
+        </div>
+        <${PromptRail} scroller=${scroller} messages=${messages} />
         </div>
         <div class="composer-wrap">
           <div class="column">
@@ -63,6 +66,30 @@ export function ChatScreen() {
     </div>
     <div class="sr" aria-live="polite">${announce}</div>
   </div>`;
+}
+
+// A tick per prompt on the right edge: hover shows the start of it, click jumps to it, the one in view is longer.
+function PromptRail({ scroller, messages }) {
+  const [active, setActive] = useState(null);
+  const prompts = messages.filter((m) => m.role === 'user');
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const update = () => {
+      const line = el.getBoundingClientRect().top + el.clientHeight * 0.4;
+      let cur = null;
+      for (const p of el.querySelectorAll('[data-user]')) { if (p.getBoundingClientRect().top <= line) cur = p.dataset.user; else break; }
+      setActive(cur || el.querySelector('[data-user]')?.dataset.user || null);
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    return () => el.removeEventListener('scroll', update);
+  }, [messages.length, messages[0]?.id]);
+  if (prompts.length < 2) return null;
+  const jump = (id) => scroller.current?.querySelector(`[data-user="${id}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const label = (m) => { const w = (m.content || '').trim().split(/\s+/).filter(Boolean); return w.length ? w.slice(0, 8).join(' ') + (w.length > 8 ? '…' : '') : 'Attachment'; };
+  return html`<nav class="prompt-rail" aria-label="Your prompts">${prompts.map((m) =>
+    html`<button key=${m.id} class=${cx('tick', String(m.id) === active && 'on')} title=${label(m)} aria-label=${label(m)} onClick=${() => jump(m.id)}></button>`)}</nav>`;
 }
 
 function ChatHeader({ chat, live }) {
